@@ -1,0 +1,17 @@
+{
+  "note": "Each line is one follower: u = Instagram username, c = number of comments. Replace these sample names with your real followers.",
+  "people": [
+    { "u": "meera_k", "c": 42 },
+    { "u": "aarav.codes", "c": 17 },
+    { "u": "tamil.tech", "c": 9 },
+    { "u": "priya_designs", "c": 64 },
+    { "u": "karthik.dev", "c": 3 },
+    { "u": "nila_makes", "c": 0 },
+    { "u": "rahul.builds", "c": 22 },
+    { "u": "divya.draws", "c": 5 },
+    { "u": "arun_vlogs", "c": 31 },
+    { "u": "sana.eats", "c": 12 },
+    { "u": "vignesh.fan", "c": 1 },
+    { "u": "kavya.creates", "c": 7 }
+  ]
+}
