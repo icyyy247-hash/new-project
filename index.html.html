@@ -1,0 +1,674 @@
+<title>Handleton</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Fredoka:wght@500;600&display=swap">
+<style>
+/* Layout: full-bleed 3D scene, search + progress card top-left, supporters board top-right, dock along the bottom. */
+:root {
+  --bg: #cfeaf8;
+  --sky: #bfe6f7;
+  --ocean: #55b9e4;
+  --sand: #f0dca6;
+  --grass: #86d65e;
+  --road: #3c4a63;
+  --plaza: #e9e2c9;
+  --pool: #4fb6f0;
+  --panel: #fffdf8;
+  --fg: #1c2a3b;
+  --muted: #5b6b7d;
+  --line: #d6e1e8;
+  --accent: #e4513a;
+  --accent-fg: #ffffff;
+  --ok: #1f8a4c;
+  --err: #c2261b;
+  --font-display: "Fredoka", "Trebuchet MS", system-ui, sans-serif;
+  --font-body: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14202f; --sky: #1b2c44; --ocean: #1f4f7a; --sand: #8a7a55; --grass: #3d7a3c;
+    --road: #222c3c; --plaza: #6d6a5a; --pool: #2f7fb0;
+    --panel: #172433; --fg: #e8eef5; --muted: #9db0c3; --line: #2b3b4e;
+    --accent: #ff7a63; --accent-fg: #1a0b08; --ok: #5fd08c; --err: #ff8f84;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14202f; --sky: #1b2c44; --ocean: #1f4f7a; --sand: #8a7a55; --grass: #3d7a3c;
+  --road: #222c3c; --plaza: #6d6a5a; --pool: #2f7fb0;
+  --panel: #172433; --fg: #e8eef5; --muted: #9db0c3; --line: #2b3b4e;
+  --accent: #ff7a63; --accent-fg: #1a0b08; --ok: #5fd08c; --err: #ff8f84;
+  color-scheme: dark;
+}
+html, body { height: 100%; }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); overflow: hidden; }
+#app { position: relative; height: 100%; width: 100%; overflow: hidden; touch-action: none; }
+#scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+[hidden] { display: none !important; }
+
+.panel {
+  position: absolute; top: 16px; z-index: 3;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  width: min(380px, calc(100% - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+  padding: 16px; box-shadow: 0 10px 30px rgba(10, 30, 60, .18);
+}
+.panel h1 { font: 600 1.55rem/1.1 var(--font-display); margin: 0 0 4px; letter-spacing: .01em; }
+.panel .sub { margin: 0 0 12px; color: var(--muted); font-size: .9rem; line-height: 1.4; }
+.field { display: flex; align-items: stretch; border: 1.5px solid var(--line); border-radius: 12px; background: var(--bg); overflow: hidden; }
+.field:focus-within { border-color: var(--accent); }
+.field span { display: flex; align-items: center; padding: 0 4px 0 12px; color: var(--muted); font-weight: 700; }
+.field input {
+  flex: 1; min-width: 0; border: 0; background: transparent; color: var(--fg);
+  font: 500 1rem var(--font-body); padding: 12px 8px 12px 2px; outline: none;
+}
+.field input::placeholder { color: var(--muted); opacity: .7; }
+button { font: 700 .92rem var(--font-body); cursor: pointer; }
+.field button { border: 0; background: var(--accent); color: var(--accent-fg); padding: 0 16px; white-space: nowrap; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+.field button:focus-visible { outline-offset: -3px; }
+#status { margin: 10px 0 0; min-height: 1.3em; font-size: .88rem; line-height: 1.35; color: var(--muted); }
+#status.ok { color: var(--ok); }
+#status.err { color: var(--err); }
+
+#card { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+#card .row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+#cName { font: 600 1.05rem var(--font-display); overflow-wrap: anywhere; }
+#cTier { font-weight: 700; color: var(--accent); white-space: nowrap; }
+.meter { height: 9px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 8px 0 6px; }
+.meter i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .35s; }
+#cNext { margin: 0 0 10px; font-size: .86rem; color: var(--muted); }
+.btn { border: 1.5px solid var(--line); background: transparent; color: var(--fg); padding: 9px 12px; border-radius: 10px; }
+.btn:hover { border-color: var(--accent); }
+.btn.solid { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+
+#board {
+  position: absolute; top: 16px; z-index: 4;
+  right: max(16px, env(safe-area-inset-right, 0px));
+  width: min(330px, calc(100% - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  max-height: calc(100% - 150px); overflow: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 18px;
+  padding: 14px; box-shadow: 0 10px 30px rgba(10, 30, 60, .22);
+}
+@media (max-width: 760px) { #board { left: max(16px, env(safe-area-inset-left, 0px)); width: auto; } }
+#board header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+#board h2 { font: 600 1.2rem var(--font-display); margin: 0; }
+#board ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+#board li button {
+  width: 100%; display: grid; grid-template-columns: 1.6rem 1fr auto; gap: 8px; align-items: center; text-align: left;
+  border: 0; background: transparent; color: var(--fg); padding: 8px; border-radius: 10px; font-weight: 500;
+}
+#board li button:hover { background: var(--bg); }
+#board .rk { font: 600 1rem var(--font-display); color: var(--muted); font-variant-numeric: tabular-nums; }
+#board .nm { min-width: 0; overflow-wrap: anywhere; }
+#board .nm small { display: block; color: var(--accent); font-weight: 700; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; }
+#board .ct { font-weight: 700; font-variant-numeric: tabular-nums; }
+details { margin-top: 12px; border-top: 1px solid var(--line); padding-top: 10px; }
+summary { cursor: pointer; font-weight: 700; font-size: .9rem; }
+details p { color: var(--muted); font-size: .82rem; line-height: 1.4; margin: 8px 0; }
+textarea {
+  width: 100%; min-height: 84px; resize: vertical; background: var(--bg); color: var(--fg);
+  border: 1.5px solid var(--line); border-radius: 10px; padding: 10px; font: 500 .9rem ui-monospace, Menlo, Consolas, monospace;
+}
+#csvMsg { min-height: 1.2em; font-size: .84rem; margin: 8px 0 0; }
+
+.dock {
+  position: absolute; bottom: 16px; z-index: 2;
+  left: max(16px, env(safe-area-inset-left, 0px));
+  right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+}
+.bar {
+  pointer-events: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+  padding: 10px 14px; box-shadow: 0 10px 30px rgba(10, 30, 60, .18);
+}
+.stat { min-width: 0; }
+.stat small { display: block; color: var(--muted); font-size: .7rem; letter-spacing: .08em; text-transform: uppercase; }
+.stat b { font: 600 1.15rem/1.2 var(--font-display); font-variant-numeric: tabular-nums; }
+.bar .grow { flex: 1 1 0; }
+.bar .btns { display: flex; flex-wrap: wrap; gap: 8px; }
+#toast {
+  align-self: center; background: var(--fg); color: var(--bg); border-radius: 999px; padding: 9px 18px;
+  font: 600 .95rem var(--font-display); box-shadow: 0 8px 22px rgba(0, 0, 0, .3); text-align: center;
+  opacity: 0; transform: translateY(8px); transition: opacity .25s, transform .25s;
+}
+#toast.show { opacity: 1; transform: none; }
+.hint { position: absolute; right: max(16px, env(safe-area-inset-right, 0px)); top: 24px; color: var(--fg); opacity: .7; font-size: .8rem; text-align: right; pointer-events: none; }
+@media (max-width: 760px) { .hint { display: none; } }
+.board-open .hint { display: none; }
+
+#tag {
+  position: absolute; left: 0; top: 0; pointer-events: none; display: none; z-index: 1;
+  background: var(--panel); color: var(--fg); border: 2px solid var(--accent); border-radius: 10px;
+  padding: 5px 10px; font-size: .8rem; line-height: 1.25; white-space: nowrap; text-align: center;
+  box-shadow: 0 6px 16px rgba(10, 30, 60, .25);
+}
+#tag b { display: block; font: 600 .95rem var(--font-display); }
+@media (prefers-reduced-motion: reduce) { .meter i, #toast { transition: none; } }
+</style>
+
+<div id="app">
+  <canvas id="scene" aria-label="3D town. Each follower has one house, and houses grow with comments."></canvas>
+
+  <section class="panel">
+    <h1>Handleton</h1>
+    <p class="sub">Every follower gets a house. Every comment makes it bigger. Type your username to find yours.</p>
+    <form id="find" autocomplete="off">
+      <label for="handle" class="sr">Instagram username</label>
+      <div class="field">
+        <span aria-hidden="true">@</span>
+        <input id="handle" type="text" inputmode="text" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="31" placeholder="your_username">
+        <button type="submit">Find my house</button>
+      </div>
+    </form>
+    <p id="status" role="status" aria-live="polite">Demo town with sample followers. Tap any house to inspect it.</p>
+    <div id="card" hidden>
+      <div class="row"><span id="cName"></span><span id="cTier"></span></div>
+      <div class="meter" role="progressbar" aria-label="Progress to next house tier" aria-valuemin="0" aria-valuemax="100"><i id="cFill"></i></div>
+      <p id="cNext"></p>
+      <button type="button" class="btn solid" id="addC">Add a comment (demo)</button>
+    </div>
+  </section>
+
+  <aside id="board" hidden>
+    <header><h2>Top supporters</h2><button type="button" class="btn" id="closeBoard">Close</button></header>
+    <ol id="boardList"></ol>
+    <details>
+      <summary>Add real comment counts</summary>
+      <p>Paste one line per person as <b>username,comments</b>. People who are not in the town yet get a new house.</p>
+      <label for="csv" class="sr">Comment counts</label>
+      <textarea id="csv" spellcheck="false" placeholder="meera_k,42&#10;aarav.codes,17"></textarea>
+      <button type="button" class="btn" id="applyCsv" style="margin-top:8px">Apply counts</button>
+      <p id="csvMsg" role="status" aria-live="polite"></p>
+    </details>
+  </aside>
+
+  <div class="hint">Drag to turn · scroll or pinch to zoom · tap a house</div>
+  <div id="tag"><b id="tagName"></b><span id="tagNum"></span></div>
+
+  <div class="dock">
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div class="bar">
+      <div class="stat"><small>Followers</small><b id="sFollowers">0</b></div>
+      <div class="stat"><small>Comments</small><b id="sComments">0</b></div>
+      <div class="stat"><small>World level</small><b id="sLevel">1</b></div>
+      <div class="grow"></div>
+      <div class="btns">
+        <button type="button" class="btn" id="openBoard">Top supporters</button>
+        <button type="button" class="btn" id="wave">Comment wave (demo)</button>
+        <button type="button" class="btn" id="sim">+100 followers (demo)</button>
+        <button type="button" class="btn" id="reset">Reset view</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var app = $('app'), canvas = $('scene');
+
+  function rng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  /* ---------- renderer, camera, lights ---------- */
+  var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  var scene = new THREE.Scene();
+  scene.fog = new THREE.Fog(0xbfe6f7, 260, 560);
+  var camera = new THREE.PerspectiveCamera(45, 1, 1, 1400);
+  var controls = new THREE.OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.maxPolarAngle = Math.PI / 2.15;
+  controls.minDistance = 8;
+  controls.maxDistance = 460;
+  var hemi = new THREE.HemisphereLight(0xffffff, 0x88aa77, 0.95);
+  var sun = new THREE.DirectionalLight(0xffffff, 0.75);
+  sun.position.set(80, 150, 60);
+  scene.add(hemi, sun);
+
+  /* ---------- theme-aware materials ---------- */
+  var M = {
+    ocean: new THREE.MeshLambertMaterial(), sand: new THREE.MeshLambertMaterial(),
+    grass: new THREE.MeshLambertMaterial(), road: new THREE.MeshLambertMaterial(),
+    plaza: new THREE.MeshLambertMaterial(), pool: new THREE.MeshLambertMaterial()
+  };
+  function readTheme() {
+    var cs = getComputedStyle(document.documentElement);
+    var c = function (n) { return new THREE.Color(cs.getPropertyValue(n).trim() || '#888888'); };
+    var sky = c('--sky');
+    scene.background = sky; scene.fog.color.copy(sky);
+    M.ocean.color = c('--ocean'); M.sand.color = c('--sand'); M.grass.color = c('--grass');
+    M.road.color = c('--road'); M.plaza.color = c('--plaza'); M.pool.color = c('--pool');
+    var dark = (sky.r + sky.g + sky.b) / 3 < 0.4;
+    hemi.intensity = dark ? 0.55 : 0.95; sun.intensity = dark ? 0.35 : 0.75;
+  }
+  readTheme();
+  try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readTheme); } catch (e) {}
+  new MutationObserver(readTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  /* ---------- ground, roads, plaza ---------- */
+  var HALF = 168;
+  var ocean = new THREE.Mesh(new THREE.PlaneGeometry(2400, 2400), M.ocean);
+  ocean.rotation.x = -Math.PI / 2; ocean.position.y = -1.2; scene.add(ocean);
+  var sand = new THREE.Mesh(new THREE.BoxGeometry(HALF * 2 + 16, 1.6, HALF * 2 + 16), M.sand);
+  sand.position.y = -0.8; scene.add(sand);
+  var ground = new THREE.Mesh(new THREE.BoxGeometry(HALF * 2, 1.7, HALF * 2), M.grass);
+  ground.position.y = -0.84; scene.add(ground);
+  for (var k = -8; k <= 8; k++) {
+    var rx = new THREE.Mesh(new THREE.PlaneGeometry(4, HALF * 2), M.road);
+    rx.rotation.x = -Math.PI / 2; rx.position.set(k * 20, 0.03, 0); scene.add(rx);
+    var rz = new THREE.Mesh(new THREE.PlaneGeometry(HALF * 2, 4), M.road);
+    rz.rotation.x = -Math.PI / 2; rz.position.set(0, 0.035, k * 20); scene.add(rz);
+  }
+  var plaza = new THREE.Mesh(new THREE.CylinderGeometry(14, 14, 0.3, 40), M.plaza); plaza.position.y = 0.1; scene.add(plaza);
+  var rim = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 5.4, 1.1, 32), M.plaza); rim.position.y = 0.7; scene.add(rim);
+  var pond = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 1.15, 32), M.pool); pond.position.y = 0.72; scene.add(pond);
+  var pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 1, 3.4, 12), M.plaza); pillar.position.y = 2.2; scene.add(pillar);
+  var spout = new THREE.Mesh(new THREE.SphereGeometry(0.9, 14, 10), M.pool); spout.position.y = 4.1; scene.add(spout);
+
+  /* ---------- plots, sorted outward from the plaza ---------- */
+  var lots = [];
+  for (var gx = -42; gx <= 42; gx++) {
+    for (var gz = -42; gz <= 42; gz++) {
+      var mx = ((gx % 5) + 5) % 5, mz = ((gz % 5) + 5) % 5;
+      if (mx === 0 || mz === 0) continue;
+      if (Math.abs(gx) <= 3 && Math.abs(gz) <= 3) continue;
+      var x = gx * 4, z = gz * 4, d = Math.hypot(x, z);
+      if (d > 150) continue;
+      var dX = Math.min(mx, 5 - mx), dZ = Math.min(mz, 5 - mz), rot;
+      if (dX <= dZ) rot = mx <= 2 ? -Math.PI / 2 : Math.PI / 2;
+      else rot = mz <= 2 ? Math.PI : 0;
+      lots.push({ x: x, z: z, d: d + Math.atan2(z, x) * 0.01, rot: rot });
+    }
+  }
+  lots.sort(function (a, b) { return a.d - b.d; });
+  var N = lots.length;
+
+  /* ---------- tiers: more comments, bigger house ---------- */
+  var TIERS = [
+    { min: 0,  name: 'Cottage', w: 1,    h: 1,   up: 0,   flag: false },
+    { min: 5,  name: 'House',   w: 1.08, h: 1.35, up: 0,  flag: false },
+    { min: 15, name: 'Villa',   w: 1.22, h: 1.6, up: 0.8, flag: false },
+    { min: 30, name: 'Mansion', w: 1.36, h: 1.9, up: 1.1, flag: false },
+    { min: 60, name: 'Castle',  w: 1.45, h: 2.2, up: 1.6, flag: true }
+  ];
+  function tierIdx(s) { var t = 0; for (var q = 0; q < TIERS.length; q++) if (s >= TIERS[q].min) t = q; return t; }
+
+  /* ---------- houses: body, upper floor, roof, door, flag pole, pennant ---------- */
+  var wallColors = [0xf4ead2, 0xcfe6df, 0xf2c9a0, 0xd9e3f5, 0xf6dd9b, 0xe9c4c4, 0xc8dcc0, 0xf0f0ea];
+  var roofColors = [0xd2492f, 0xc2412a, 0x2f6fb5, 0x3a7ca5, 0x1f8a8a, 0xd98a1d, 0x8a4fb0, 0xb83a3a];
+  var white = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  var gBody = new THREE.BoxGeometry(2.7, 1, 2.7); gBody.translate(0, 0.5, 0);
+  var gRoof = new THREE.ConeGeometry(2.25, 1.7, 4); gRoof.rotateY(Math.PI / 4); gRoof.translate(0, 0.85, 0);
+  var gDoor = new THREE.BoxGeometry(0.6, 1.05, 0.12); gDoor.translate(0, 0.525, 0);
+  var gPole = new THREE.BoxGeometry(0.1, 2, 0.1); gPole.translate(0, 1, 0);
+  var gPenn = new THREE.BoxGeometry(1, 0.55, 0.06); gPenn.translate(0.55, 1.6, 0);
+  var bodies = new THREE.InstancedMesh(gBody, white, N);
+  var uppers = new THREE.InstancedMesh(gBody, white, N);
+  var roofs = new THREE.InstancedMesh(gRoof, white, N);
+  var doors = new THREE.InstancedMesh(gDoor, white, N);
+  var poles = new THREE.InstancedMesh(gPole, new THREE.MeshLambertMaterial({ color: 0xf5f5f5 }), N);
+  var penns = new THREE.InstancedMesh(gPenn, new THREE.MeshLambertMaterial({ color: 0xe4513a }), N);
+  var houseMeshes = [bodies, uppers, roofs, doors, poles, penns];
+  houseMeshes.forEach(function (m) { scene.add(m); });
+
+  var base = new Array(N), score = new Array(N), topY = new Array(N);
+  var dummy = new THREE.Object3D(), col = new THREE.Color();
+  var seedTop = [75, 64, 48, 36, 22, 17];
+  for (var i = 0; i < N; i++) {
+    var r = rng(i * 7919 + 13);
+    base[i] = { w: 0.92 + r() * 0.16, h: 2 + r() * 0.8, rs: r() * 0.35, wall: Math.floor(r() * wallColors.length), roof: Math.floor(r() * roofColors.length) };
+    var q = rng(i * 977 + 3)();
+    score[i] = i < seedTop.length ? seedTop[i] : Math.floor(-Math.log(1 - q) * 9);
+  }
+
+  function put(mesh, i, x, y, z, rot, sx, sy, sz) {
+    dummy.position.set(x, y, z); dummy.rotation.set(0, rot, 0); dummy.scale.set(sx, sy, sz);
+    dummy.updateMatrix(); mesh.setMatrixAt(i, dummy.matrix);
+  }
+  function updateHouse(i, s) {
+    var L = lots[i], b = base[i], t = TIERS[tierIdx(score[i])];
+    var w = b.w * t.w * s, h = b.h * t.h * s;
+    put(bodies, i, L.x, 0, L.z, L.rot, w, h, w);
+    var upH = t.up ? 2.2 * t.up * s : 0, topW = w;
+    if (t.up) { topW = w * 0.72; put(uppers, i, L.x, h, L.z, L.rot, topW, upH, topW); }
+    else put(uppers, i, L.x, 0, L.z, L.rot, 0, 0, 0);
+    var ry = (1 + b.rs) * (t.flag ? 1.5 : 1) * s, y0 = h + upH;
+    put(roofs, i, L.x, y0, L.z, L.rot, topW * 1.02, ry, topW * 1.02);
+    put(doors, i, L.x + Math.sin(L.rot) * 1.36 * w, 0, L.z + Math.cos(L.rot) * 1.36 * w, L.rot, w, 1 + (t.h - 1) * 0.25, 1);
+    var peak = y0 + 1.7 * ry;
+    if (t.flag) { put(poles, i, L.x, peak, L.z, L.rot, 1, 1, 1); put(penns, i, L.x, peak, L.z, L.rot, 1, 1, 1); }
+    else { put(poles, i, L.x, 0, L.z, 0, 0, 0, 0); put(penns, i, L.x, 0, L.z, 0, 0, 0, 0); }
+    topY[i] = t.flag ? peak + 2 : peak;
+    col.setHex(t.flag ? 0xece6d6 : wallColors[b.wall]); bodies.setColorAt(i, col); uppers.setColorAt(i, col);
+    col.setHex(t.flag ? 0xf2b630 : roofColors[b.roof]); roofs.setColorAt(i, col);
+    col.setHex(0x5a3a2a); doors.setColorAt(i, col);
+    houseMeshes.forEach(function (m) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+  }
+  for (var j = 0; j < N; j++) updateHouse(j, 1);
+
+  /* ---------- trees on plots nobody owns yet ---------- */
+  var MAXT = 1600;
+  var gTrunk = new THREE.CylinderGeometry(0.16, 0.22, 1.2, 6); gTrunk.translate(0, 0.6, 0);
+  var gLeaf = new THREE.ConeGeometry(1.15, 2.8, 7); gLeaf.translate(0, 2.3, 0);
+  var trunks = new THREE.InstancedMesh(gTrunk, new THREE.MeshLambertMaterial({ color: 0x6b4a32 }), MAXT);
+  var leaves = new THREE.InstancedMesh(gLeaf, white, MAXT);
+  var greens = [0x2e9b4a, 0x3fae52, 0x27863f, 0x58b84e];
+  scene.add(trunks, leaves);
+  function rebuildTrees(from) {
+    var n = 0;
+    for (var i = from; i < N && n < MAXT; i++) {
+      var r = rng(i * 104729 + 7);
+      if (r() > 0.3) continue;
+      var s = 0.8 + r() * 0.7;
+      dummy.position.set(lots[i].x + (r() - 0.5) * 1.5, 0, lots[i].z + (r() - 0.5) * 1.5);
+      dummy.rotation.set(0, 0, 0); dummy.scale.set(s, s, s); dummy.updateMatrix();
+      trunks.setMatrixAt(n, dummy.matrix); leaves.setMatrixAt(n, dummy.matrix);
+      col.setHex(greens[Math.floor(r() * greens.length)]); leaves.setColorAt(n, col);
+      n++;
+    }
+    trunks.count = n; leaves.count = n;
+    trunks.instanceMatrix.needsUpdate = true; leaves.instanceMatrix.needsUpdate = true;
+    if (leaves.instanceColor) leaves.instanceColor.needsUpdate = true;
+  }
+
+  /* ---------- cars ---------- */
+  var cars = [];
+  var gCar = new THREE.BoxGeometry(1.5, 0.8, 2.8); gCar.translate(0, 0.55, 0);
+  var carColors = [0xe4513a, 0xf2b630, 0x3a7ca5, 0xffffff, 0x2f9e6b, 0x8a4fb0];
+  for (var c = 0; c < 14; c++) {
+    var rr = rng(c * 31 + 5);
+    var mesh = new THREE.Mesh(gCar, new THREE.MeshLambertMaterial({ color: carColors[c % carColors.length] }));
+    cars.push({ mesh: mesh, axis: c % 2 ? 'x' : 'z', line: (Math.floor(rr() * 15) - 7) * 20 || 20, dir: rr() > 0.5 ? 1 : -1, pos: (rr() - 0.5) * HALF * 2, speed: 9 + rr() * 8 });
+    scene.add(mesh);
+  }
+
+  /* ---------- pin, ring, confetti ---------- */
+  var pin = new THREE.Group();
+  var accentMat = new THREE.MeshBasicMaterial({ color: 0xe4513a });
+  var pinCone = new THREE.Mesh(new THREE.ConeGeometry(0.9, 2.2, 14), accentMat); pinCone.rotation.x = Math.PI; pinCone.position.y = 1.1;
+  var pinBall = new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 12), accentMat); pinBall.position.y = 2.7;
+  pin.add(pinCone, pinBall); pin.visible = false; scene.add(pin);
+  var ring = new THREE.Mesh(new THREE.RingGeometry(2.2, 2.7, 40), new THREE.MeshBasicMaterial({ color: 0xe4513a, side: THREE.DoubleSide, transparent: true, opacity: 0.9 }));
+  ring.rotation.x = -Math.PI / 2; ring.position.y = 0.12; ring.visible = false; scene.add(ring);
+
+  var CONF = 160, cPos = new Float32Array(CONF * 3), cCol = new Float32Array(CONF * 3), cVel = new Float32Array(CONF * 3), cLife = new Float32Array(CONF);
+  for (var p = 0; p < CONF; p++) cPos[p * 3 + 1] = -100;
+  var cGeo = new THREE.BufferGeometry();
+  cGeo.setAttribute('position', new THREE.BufferAttribute(cPos, 3));
+  cGeo.setAttribute('color', new THREE.BufferAttribute(cCol, 3));
+  var conf = new THREE.Points(cGeo, new THREE.PointsMaterial({ size: 1.3, vertexColors: true, transparent: true, depthWrite: false }));
+  conf.frustumCulled = false; scene.add(conf);
+  var confColors = [0xe4513a, 0xf2b630, 0x3a7ca5, 0x2f9e6b, 0x8a4fb0, 0xffffff];
+  var confActive = false;
+  function burst(x, y, z) {
+    for (var p = 0; p < CONF; p++) {
+      var a = Math.random() * Math.PI * 2, u = Math.random(), sp = 5 + Math.random() * 10;
+      cPos[p * 3] = x; cPos[p * 3 + 1] = y; cPos[p * 3 + 2] = z;
+      cVel[p * 3] = Math.cos(a) * sp * (1 - u * 0.4); cVel[p * 3 + 1] = 8 + Math.random() * 12; cVel[p * 3 + 2] = Math.sin(a) * sp * (1 - u * 0.4);
+      cLife[p] = 1.5 + Math.random() * 0.9;
+      col.setHex(confColors[p % confColors.length]); cCol[p * 3] = col.r; cCol[p * 3 + 1] = col.g; cCol[p * 3 + 2] = col.b;
+    }
+    cGeo.attributes.color.needsUpdate = true; confActive = true;
+  }
+
+  /* ---------- people, claims, saved data ---------- */
+  var BASE = 1240, claims = {}, over = {}, followers = BASE, nameAt = {};
+  try { claims = JSON.parse(localStorage.getItem('handleton-claims') || '{}') || {}; } catch (e) { claims = {}; }
+  try { over = JSON.parse(localStorage.getItem('handleton-scores') || '{}') || {}; } catch (e) { over = {}; }
+  function save() {
+    try { localStorage.setItem('handleton-claims', JSON.stringify(claims)); localStorage.setItem('handleton-scores', JSON.stringify(over)); } catch (e) {}
+  }
+  var maxIdx = -1;
+  Object.keys(claims).forEach(function (n) { nameAt[claims[n]] = n; maxIdx = Math.max(maxIdx, claims[n]); });
+  Object.keys(over).forEach(function (i) { if (+i < N) { score[+i] = over[i]; updateHouse(+i, 1); } });
+  followers = Math.min(N, Math.max(BASE + Object.keys(claims).length, maxIdx + 1));
+
+  var pool = ['meera_k', 'aarav.codes', 'tamil.tech', 'priya_designs', 'karthik.dev', 'nila_makes', 'rahul.builds', 'divya.draws', 'arun_vlogs', 'sana.eats', 'vignesh.fan', 'kavya.creates', 'ishaan.plays', 'lakshmi_reads', 'dev.dreams', 'anu.travels', 'sri_codes', 'mohan.moves', 'aisha.arts', 'ravi.reels'];
+  function nameOf(i) { return nameAt[i] || (pool[i % pool.length] + (i >= pool.length ? Math.floor(i / pool.length) : '')); }
+  function fmt(n) { return n.toLocaleString('en-US'); }
+
+  /* ---------- stats, board, card ---------- */
+  var levels = [[250, 'Hamlet'], [1000, 'Village'], [2000, 'Growing Village'], [2600, 'Town'], [1e9, 'Small City']];
+  var focusIdx = -1;
+  function refreshStats() {
+    var total = 0; for (var i = 0; i < followers; i++) total += score[i];
+    var lv = 0; while (followers >= levels[lv][0]) lv++;
+    $('sFollowers').textContent = fmt(followers);
+    $('sComments').textContent = fmt(total);
+    $('sLevel').textContent = (lv + 1) + ' · ' + levels[lv][1];
+  }
+  function refreshBoard() {
+    var idx = []; for (var i = 0; i < followers; i++) idx.push(i);
+    idx.sort(function (a, b) { return score[b] - score[a] || a - b; });
+    var html = '';
+    idx.slice(0, 8).forEach(function (i, n) {
+      html += '<li><button type="button" data-i="' + i + '"><span class="rk">' + (n + 1) + '</span><span class="nm">@' + nameOf(i) + '<small>' + TIERS[tierIdx(score[i])].name + '</small></span><span class="ct">' + fmt(score[i]) + '</span></button></li>';
+    });
+    $('boardList').innerHTML = html;
+  }
+  function refreshCard() {
+    if (focusIdx < 0) { $('card').hidden = true; return; }
+    var s = score[focusIdx], t = tierIdx(s), cur = TIERS[t], nxt = TIERS[t + 1];
+    $('card').hidden = false;
+    $('cName').textContent = '@' + nameOf(focusIdx);
+    $('cTier').textContent = cur.name + ' · ' + fmt(s) + (s === 1 ? ' comment' : ' comments');
+    var pct = nxt ? Math.round((s - cur.min) / (nxt.min - cur.min) * 100) : 100;
+    $('cFill').style.width = pct + '%';
+    document.querySelector('.meter').setAttribute('aria-valuenow', pct);
+    $('cNext').textContent = nxt ? (nxt.min - s) + ' more ' + (nxt.min - s === 1 ? 'comment' : 'comments') + ' to become a ' + nxt.name + '.' : 'Top tier reached. This house is a Castle.';
+    $('tagName').textContent = '@' + nameOf(focusIdx);
+    $('tagNum').textContent = cur.name + ' · ' + fmt(s) + ' comments';
+  }
+  function refreshAll() { refreshStats(); refreshBoard(); refreshCard(); }
+  function setFollowers(n) {
+    followers = Math.min(N, n);
+    houseMeshes.forEach(function (m) { m.count = followers; });
+    rebuildTrees(followers);
+    refreshAll();
+  }
+  setFollowers(followers);
+
+  /* ---------- growth: comments -> tiers ---------- */
+  var pops = [];
+  function popHouse(i) {
+    for (var q = 0; q < pops.length; q++) if (pops[q].i === i) { pops[q].t = 0; return; }
+    pops.push({ i: i, t: 0 });
+  }
+  function addComment(i, n) {
+    var before = tierIdx(score[i]);
+    score[i] += n; popHouse(i);
+    return tierIdx(score[i]) > before;
+  }
+  var toastTimer = 0;
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+  function celebrate(i) {
+    burst(lots[i].x, topY[i] + 1, lots[i].z);
+    toast('@' + nameOf(i) + ' reached ' + TIERS[tierIdx(score[i])].name + '!');
+  }
+
+  /* ---------- camera moves ---------- */
+  var fly = null;
+  function homeView() {
+    var s = canvas.clientWidth / Math.max(canvas.clientHeight, 1) < 1 ? 1.7 : 1;
+    return { p: new THREE.Vector3(150 * s, 125 * s, 190 * s), t: new THREE.Vector3(0, 0, 0) };
+  }
+  function flyTo(toP, toT) { fly = { t: 0, dur: 1.6, fp: camera.position.clone(), ft: controls.target.clone(), tp: toP, tt: toT }; }
+  controls.addEventListener('start', function () { fly = null; });
+  function resize() {
+    var w = app.clientWidth, h = app.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / Math.max(h, 1); camera.updateProjectionMatrix();
+  }
+  new ResizeObserver(resize).observe(app);
+  resize();
+  var hv = homeView(); camera.position.copy(hv.p); controls.target.copy(hv.t); controls.update();
+
+  var tag = $('tag');
+  function focusHouse(i, doFly) {
+    focusIdx = i;
+    var L = lots[i];
+    pin.visible = true; ring.visible = true; ring.position.x = L.x; ring.position.z = L.z;
+    tag.style.display = 'block';
+    refreshCard();
+    if (doFly !== false) {
+      var kk = Math.max(1, topY[i] / 6);
+      flyTo(new THREE.Vector3(L.x + 10 * kk, 6 + topY[i] * 0.9, L.z + 12 * kk), new THREE.Vector3(L.x, topY[i] * 0.35, L.z));
+    }
+  }
+
+  /* ---------- UI wiring ---------- */
+  var statusEl = $('status');
+  function say(msg, kind) { statusEl.textContent = msg; statusEl.className = kind || ''; }
+  var NAME_RE = /^[a-z0-9._]{1,30}$/;
+  function claim(name) {
+    if (followers >= N) return -1;
+    var idx = followers; claims[name] = idx; nameAt[idx] = name; score[idx] = 0; over[idx] = 0;
+    setFollowers(followers + 1); updateHouse(idx, 1); save();
+    return idx;
+  }
+  $('find').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var name = $('handle').value.trim().replace(/^@/, '').toLowerCase();
+    if (!NAME_RE.test(name)) { say('Use letters, numbers, dots and underscores only.', 'err'); return; }
+    var idx = claims[name], fresh = false;
+    if (idx == null) {
+      idx = claim(name); fresh = true;
+      if (idx < 0) { say('The town is full. No free plots are left.', 'err'); return; }
+    }
+    focusHouse(idx);
+    say(fresh ? 'Welcome, @' + name + '. House #' + fmt(idx + 1) + ' is yours. Comment to make it grow.' : 'Found @' + name + ': House #' + fmt(idx + 1) + '.', 'ok');
+  });
+  $('addC').addEventListener('click', function () {
+    if (focusIdx < 0) return;
+    var up = addComment(focusIdx, 1);
+    refreshAll();
+    if (up) celebrate(focusIdx);
+  });
+  $('wave').addEventListener('click', function () {
+    var ups = 0;
+    for (var q = 0; q < 40; q++) {
+      var i = Math.floor(Math.random() * followers);
+      if (addComment(i, 1 + Math.floor(Math.random() * 3)) && ups < 3) { ups++; celebrate(i); }
+    }
+    refreshAll();
+    if (!ups) toast('40 houses got new comments');
+  });
+  $('sim').addEventListener('click', function () { setFollowers(followers + 100); say('Added 100 sample followers. The town grew outward.'); });
+  $('reset').addEventListener('click', function () {
+    focusIdx = -1; pin.visible = false; ring.visible = false; tag.style.display = 'none'; refreshCard();
+    var v = homeView(); flyTo(v.p, v.t);
+  });
+  function board(open) { $('board').hidden = !open; app.classList.toggle('board-open', open); if (open) refreshBoard(); }
+  $('openBoard').addEventListener('click', function () { board($('board').hidden); });
+  $('closeBoard').addEventListener('click', function () { board(false); });
+  $('boardList').addEventListener('click', function (e) {
+    var b = e.target.closest('button[data-i]'); if (!b) return;
+    focusHouse(+b.getAttribute('data-i'));
+    if (window.innerWidth <= 760) board(false);
+  });
+  $('applyCsv').addEventListener('click', function () {
+    var lines = $('csv').value.split(/\r?\n/), ok = 0, bad = 0, added = 0;
+    lines.forEach(function (ln) {
+      ln = ln.trim(); if (!ln) return;
+      var m = ln.split(/[,\s;\t]+/), name = (m[0] || '').replace(/^@/, '').toLowerCase(), n = parseInt(m[1], 10);
+      if (!NAME_RE.test(name) || !(n >= 0)) { bad++; return; }
+      var idx = claims[name];
+      if (idx == null) { idx = claim(name); if (idx < 0) { bad++; return; } added++; }
+      score[idx] = n; over[idx] = n; popHouse(idx); ok++;
+    });
+    save(); refreshAll();
+    var msg = $('csvMsg');
+    msg.textContent = ok + ' updated' + (added ? ', ' + added + ' new houses' : '') + (bad ? ', ' + bad + ' lines skipped' : '') + '.';
+    msg.style.color = bad ? 'var(--err)' : 'var(--ok)';
+  });
+
+  /* tap a house to inspect it */
+  var ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), down = null;
+  canvas.addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+  canvas.addEventListener('pointerup', function (e) {
+    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6 || performance.now() - down.t > 450) { down = null; return; }
+    down = null;
+    var r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    var hits = ray.intersectObjects([bodies, uppers, roofs], false);
+    if (hits.length && hits[0].instanceId != null && hits[0].instanceId < followers) {
+      focusHouse(hits[0].instanceId);
+      say('House #' + fmt(hits[0].instanceId + 1) + ': @' + nameOf(hits[0].instanceId) + '.');
+    }
+  });
+
+  /* ---------- loop ---------- */
+  var clock = new THREE.Clock(), v3 = new THREE.Vector3();
+  function ease(t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  function frame() {
+    var dt = Math.min(clock.getDelta(), 0.05), now = clock.elapsedTime;
+    if (fly) {
+      fly.t = Math.min(1, fly.t + dt / fly.dur);
+      var k = ease(fly.t);
+      camera.position.lerpVectors(fly.fp, fly.tp, k);
+      camera.position.y += Math.sin(Math.PI * k) * 40;
+      controls.target.lerpVectors(fly.ft, fly.tt, k);
+      if (fly.t >= 1) fly = null;
+    }
+    for (var q = pops.length - 1; q >= 0; q--) {
+      var pp = pops[q]; pp.t += dt;
+      var u = Math.min(pp.t / 0.7, 1);
+      updateHouse(pp.i, 1 + 0.28 * Math.sin(u * Math.PI));
+      if (u >= 1) { updateHouse(pp.i, 1); pops.splice(q, 1); if (pp.i === focusIdx) refreshCard(); }
+    }
+    cars.forEach(function (c) {
+      c.pos += c.dir * c.speed * dt;
+      if (c.pos > HALF) c.pos = -HALF; if (c.pos < -HALF) c.pos = HALF;
+      var lane = c.line + c.dir * 0.8;
+      if (c.axis === 'z') { c.mesh.position.set(lane, 0.05, c.pos); c.mesh.rotation.y = c.dir > 0 ? 0 : Math.PI; }
+      else { c.mesh.position.set(c.pos, 0.05, lane); c.mesh.rotation.y = c.dir > 0 ? Math.PI / 2 : -Math.PI / 2; }
+    });
+    if (confActive) {
+      var alive = false;
+      for (var p = 0; p < CONF; p++) {
+        if (cLife[p] > 0) {
+          cLife[p] -= dt; alive = true;
+          cVel[p * 3 + 1] -= 18 * dt;
+          cPos[p * 3] += cVel[p * 3] * dt; cPos[p * 3 + 1] += cVel[p * 3 + 1] * dt; cPos[p * 3 + 2] += cVel[p * 3 + 2] * dt;
+          if (cLife[p] <= 0) cPos[p * 3 + 1] = -100;
+        }
+      }
+      cGeo.attributes.position.needsUpdate = true;
+      if (!alive) confActive = false;
+    }
+    if (focusIdx >= 0) {
+      var ty = topY[focusIdx];
+      pin.position.set(lots[focusIdx].x, ty + 2.6 + Math.sin(now * 3) * 0.4, lots[focusIdx].z);
+      var ph = (now * 0.8) % 1, s = 1 + ph * 0.6; ring.scale.set(s, s, s); ring.material.opacity = 0.9 - ph * 0.8;
+      v3.set(lots[focusIdx].x, ty + 6.5, lots[focusIdx].z).project(camera);
+      if (v3.z < 1) {
+        tag.style.display = 'block';
+        tag.style.transform = 'translate(' + ((v3.x * 0.5 + 0.5) * app.clientWidth) + 'px,' + ((-v3.y * 0.5 + 0.5) * app.clientHeight) + 'px) translate(-50%,-100%)';
+      } else tag.style.display = 'none';
+    }
+    controls.update();
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+  frame();
+})();
+</script>
